@@ -172,10 +172,13 @@ contract RebornTest is Test {
     }
 
     function testFuzz_getAmountInIsMinimal(uint96 rIn, uint96 rOut, uint96 out) public view {
-        vm.assume(rIn > 0 && rOut > 1 && out > 0 && out < rOut);
-        uint256 need = router.getAmountIn(out, rIn, rOut);
-        assertGe(router.getAmountOut(need, rIn, rOut), out);
-        if (need > 1) assertLt(router.getAmountOut(need - 1, rIn, rOut), out);
+        // Keep reserves and output bounded so the round-trip getAmountOut(need, ...) cannot overflow uint256.
+        uint256 rInB = bound(uint256(rIn), 1, 1e28);
+        uint256 rOutB = bound(uint256(rOut), 2, 1e28);
+        uint256 outB = bound(uint256(out), 1, rOutB / 2);
+        uint256 need = router.getAmountIn(outB, rInB, rOutB);
+        assertGe(router.getAmountOut(need, rInB, rOutB), outB);
+        if (need > 1) assertLt(router.getAmountOut(need - 1, rInB, rOutB), outB);
     }
 
     function testFuzz_burnReturnsProRata(uint96 x, uint96 y, uint8 pct) public {
